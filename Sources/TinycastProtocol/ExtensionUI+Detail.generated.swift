@@ -81,16 +81,24 @@ nonisolated extension ExtensionUI {
         public let actions: [Action]
         public let metadata: [Metadata]?
         public let quickLook: ExtensionWire.FileTarget?
+        // Additive optional fields (api stays 1.0) matching patches/tinycast/0002.
+        public let handlesSearch: Bool?
+        public let searchPlaceholder: String?
+        public let filter: Filter?
 
         public init(
             markdown: String, isLoading: Bool = false, actions: [Action] = [],
-            metadata: [Metadata]? = nil, quickLook: ExtensionWire.FileTarget? = nil
+            metadata: [Metadata]? = nil, quickLook: ExtensionWire.FileTarget? = nil,
+            handlesSearch: Bool? = nil, searchPlaceholder: String? = nil, filter: Filter? = nil
         ) {
             self.markdown = markdown
             self.isLoading = isLoading
             self.actions = actions
             self.metadata = metadata
             self.quickLook = quickLook
+            self.handlesSearch = handlesSearch
+            self.searchPlaceholder = searchPlaceholder
+            self.filter = filter
         }
     }
 }

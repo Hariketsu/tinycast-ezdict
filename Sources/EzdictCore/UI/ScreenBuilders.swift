@@ -11,8 +11,6 @@ public enum ScreenBuilders {
     // MARK: - Primary Screens
 
     /// Clean, calm Markdown translation prose view (no source chat bubble in the body).
-    /// Note: TinycastProtocol v1.0.0 `ExtensionUI.Detail` does not yet expose `handlesSearch`
-    /// or `searchPlaceholder`; the header search hook will wire in once the host patch lands.
     public static func translationDetail(state: EzdictScreenState) -> ExtensionUI.Detail {
         let selected = selectedResult(in: state)
         let markdown: String
@@ -23,7 +21,7 @@ public enum ScreenBuilders {
         } else if let status = state.statusMessage, !status.isEmpty {
             markdown = status
         } else {
-            markdown = "输入文字开始翻译"
+            markdown = ""
         }
 
         let isFavorited = isCurrentQueryFavorited(in: state)
@@ -31,7 +29,10 @@ public enum ScreenBuilders {
             markdown: markdown,
             isLoading: state.isLoading,
             actions: translationActions(isFavorited: isFavorited, includeCompare: true),
-            metadata: nil
+            metadata: nil,
+            handlesSearch: true,
+            searchPlaceholder: "输入文字",
+            filter: targetLanguageFilter()
         )
     }
 
