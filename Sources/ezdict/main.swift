@@ -6,7 +6,7 @@ struct EzdictMain {
     static func main() async {
         signal(SIGPIPE, SIG_IGN)
         let transport = IPCTransport()
-        let services = DefaultStubServices()
+        let services = LiveEzdictServices()
         let app = EzdictApp(transport: transport, services: services)
         await app.run()
     }

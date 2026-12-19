@@ -88,6 +88,12 @@ actor EzdictApp {
             mode = .modelSettings
             renderCurrentScreenNow()
         default:
+            if shouldAutoTranslateClipboardImage(from: start) {
+                mode = .history
+                renderCurrentScreenNow()
+                await handleOCR(call: .recognizeClipboardImage)
+                return
+            }
             let initialQuery = extractInitialQuery(from: start)
             if let initialQuery, !initialQuery.isEmpty {
                 await startTranslation(query: initialQuery, origin: "text")
@@ -97,6 +103,14 @@ actor EzdictApp {
                 renderCurrentScreenNow()
             }
         }
+    }
+
+    private func shouldAutoTranslateClipboardImage(from start: ExtensionWire.Start) -> Bool {
+        guard let raw = start.launchContext,
+              let data = raw.data(using: .utf8),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return false }
+        return (json["clipboardImage"] as? Bool) == true
     }
 
     private func handleTranslateSelection() async {

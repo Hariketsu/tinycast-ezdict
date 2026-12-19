@@ -1,0 +1,152 @@
+From 232255ffc15ec451deb0a8a4dbd7304cef0d5b2a Mon Sep 17 00:00:00 2001
+From: Hariketsu <88932209+Hariketsu@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 11:58:28 +0800
+Subject: [PATCH 2/3] feat(extensions): support optional search and filter on
+ Detail screens
+
+Add optional handlesSearch, searchPlaceholder, and filter fields to ExtensionUI.Detail so reading-first commands can opt into top-bar search and filter menus without switching to a List.
+
+These fields are additive and optional (default nil), preserving backward compatibility with existing JSON and keeping api at 1.0. ExtensionUI+Detail.generated.swift is normally generated from private tinycast-extensions, so this change should be synced back upstream when updating the protocol.
+---
+ .../Extensions/ExtensionModelTests.swift      | 23 +++++++++++++++++++
+ .../Extensions/Model/ExtensionUI+Rows.swift   |  9 +++++---
+ .../ExtensionUI+Detail.generated.swift        | 10 +++++++-
+ .../Extensions/UI/ExtensionCoordinator.swift  |  6 +++--
+ .../UI/ExtensionScreenSession.swift           |  4 +++-
+ 5 files changed, 45 insertions(+), 7 deletions(-)
+
+diff --git a/Tests/TinycastTests/Features/Extensions/ExtensionModelTests.swift b/Tests/TinycastTests/Features/Extensions/ExtensionModelTests.swift
+index 1eaa4b1..0e31a27 100644
+--- a/Tests/TinycastTests/Features/Extensions/ExtensionModelTests.swift
++++ b/Tests/TinycastTests/Features/Extensions/ExtensionModelTests.swift
+@@ -213,6 +213,29 @@ extension ExtensionsSuite {
+         @Test func aDetailIsOneRowWithItsActions() {
+             let detail = ExtensionUI.detail(ExtensionUI.Detail(markdown: "# Hi", actions: [Self.wave]))
+             #expect(detail.rows.map(\.actions) == [[Self.wave]])
++            #expect(!detail.handlesSearch)
++            #expect(detail.searchPlaceholder == nil)
++            #expect(detail.filter == nil)
++        }
++
++        @Test func aDetailDecodesOptionalSearchAndFilterFields() throws {
++            let legacy = try JSONDecoder().decode(
++                ExtensionUI.Detail.self,
++                from: Data(#"{"markdown":"Hello","isLoading":false,"actions":[]}"#.utf8))
++            #expect(legacy.handlesSearch == nil)
++            #expect(legacy.searchPlaceholder == nil)
++            #expect(legacy.filter == nil)
++
++            let filter = ExtensionUI.Filter(title: "Target", options: [.init(id: "zh", title: "Chinese")])
++            let encoded = try JSONEncoder().encode(
++                ExtensionUI.detail(
++                    ExtensionUI.Detail(
++                        markdown: "Hello", handlesSearch: true,
++                        searchPlaceholder: "Translate…", filter: filter)))
++            let decoded = try JSONDecoder().decode(ExtensionUI.self, from: encoded)
++            #expect(decoded.handlesSearch)
++            #expect(decoded.searchPlaceholder == "Translate…")
++            #expect(decoded.filter == filter)
+         }
+ 
+         @Test func aFormHasNoRows() {
+diff --git a/Tinycast/Features/Extensions/Model/ExtensionUI+Rows.swift b/Tinycast/Features/Extensions/Model/ExtensionUI+Rows.swift
+index 630280a..cd40db3 100644
+--- a/Tinycast/Features/Extensions/Model/ExtensionUI+Rows.swift
++++ b/Tinycast/Features/Extensions/Model/ExtensionUI+Rows.swift
+@@ -30,7 +30,8 @@ nonisolated extension ExtensionUI {
+         switch self {
+         case .list(let list): list.handlesSearch
+         case .grid(let grid): grid.handlesSearch
+-        case .detail, .form, .menuBar: false
++        case .detail(let detail): detail.handlesSearch == true
++        case .form, .menuBar: false
+         }
+     }
+ 
+@@ -45,7 +46,8 @@ nonisolated extension ExtensionUI {
+         switch self {
+         case .list(let list): list.searchPlaceholder
+         case .grid(let grid): grid.searchPlaceholder
+-        case .detail, .form, .menuBar: nil
++        case .detail(let detail): detail.searchPlaceholder
++        case .form, .menuBar: nil
+         }
+     }
+ 
+@@ -53,7 +55,8 @@ nonisolated extension ExtensionUI {
+         switch self {
+         case .list(let list): list.filter
+         case .grid(let grid): grid.filter
+-        case .detail, .form, .menuBar: nil
++        case .detail(let detail): detail.filter
++        case .form, .menuBar: nil
+         }
+     }
+ 
+diff --git a/Tinycast/Features/Extensions/Model/Protocol/ExtensionUI+Detail.generated.swift b/Tinycast/Features/Extensions/Model/Protocol/ExtensionUI+Detail.generated.swift
+index 8df1108..3575603 100644
+--- a/Tinycast/Features/Extensions/Model/Protocol/ExtensionUI+Detail.generated.swift
++++ b/Tinycast/Features/Extensions/Model/Protocol/ExtensionUI+Detail.generated.swift
+@@ -81,16 +81,24 @@ nonisolated extension ExtensionUI {
+         public let actions: [Action]
+         public let metadata: [Metadata]?
+         public let quickLook: ExtensionWire.FileTarget?
++        // Additive optional fields (api stays 1.0) pending sync from tinycast-extensions.
++        public let handlesSearch: Bool?
++        public let searchPlaceholder: String?
++        public let filter: Filter?
+ 
+         public init(
+             markdown: String, isLoading: Bool = false, actions: [Action] = [],
+-            metadata: [Metadata]? = nil, quickLook: ExtensionWire.FileTarget? = nil
++            metadata: [Metadata]? = nil, quickLook: ExtensionWire.FileTarget? = nil,
++            handlesSearch: Bool? = nil, searchPlaceholder: String? = nil, filter: Filter? = nil
+         ) {
+             self.markdown = markdown
+             self.isLoading = isLoading
+             self.actions = actions
+             self.metadata = metadata
+             self.quickLook = quickLook
++            self.handlesSearch = handlesSearch
++            self.searchPlaceholder = searchPlaceholder
++            self.filter = filter
+         }
+     }
+ }
+diff --git a/Tinycast/Features/Extensions/UI/ExtensionCoordinator.swift b/Tinycast/Features/Extensions/UI/ExtensionCoordinator.swift
+index 72c1918..2a9b41c 100644
+--- a/Tinycast/Features/Extensions/UI/ExtensionCoordinator.swift
++++ b/Tinycast/Features/Extensions/UI/ExtensionCoordinator.swift
+@@ -450,10 +450,12 @@ final class ExtensionCoordinator {
+ 
+     // MARK: - The screen
+ 
+-    /// A Detail isn't searched, so its field names the command instead.
++    /// A Detail without its own placeholder names the command instead.
+     var searchPrompt: String? {
+         let ui = shown?.screen.ui
+-        if case .detail? = ui { return shown.flatMap { name(of: $0.id) } }
++        if case .detail(let detail)? = ui {
++            return detail.searchPlaceholder ?? shown.flatMap { name(of: $0.id) }
++        }
+         return ui?.searchPlaceholder
+     }
+ 
+diff --git a/Tinycast/Features/Extensions/UI/ExtensionScreenSession.swift b/Tinycast/Features/Extensions/UI/ExtensionScreenSession.swift
+index f1c96f0..f28d538 100644
+--- a/Tinycast/Features/Extensions/UI/ExtensionScreenSession.swift
++++ b/Tinycast/Features/Extensions/UI/ExtensionScreenSession.swift
+@@ -587,7 +587,9 @@ final class ExtensionScreenSession {
+     }
+ 
+     private func sendSearch(_ text: String) {
+-        guard let template = run.ui, template.isCollection else { return }
++        guard let template = run.ui,
++            template.isCollection || template.handlesSearch || template.filter != nil
++        else { return }
+         if template.usesPagination {
+             if collection?.queryGeneration != palette.queryGeneration
+                 || collection?.firstRequest.filterID != filterID
+-- 
+2.54.0
+

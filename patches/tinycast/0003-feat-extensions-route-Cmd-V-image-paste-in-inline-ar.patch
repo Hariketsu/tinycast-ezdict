@@ -1,0 +1,106 @@
+From 51d1fbb69cdf3a2e8c586e1b887a2c9036865e51 Mon Sep 17 00:00:00 2001
+From: Hariketsu <88932209+Hariketsu@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 11:58:39 +0800
+Subject: [PATCH 3/3] feat(extensions): route Cmd+V image paste in inline
+ arguments
+
+Track the focused extension inline argument entry on PaletteState so attachPastedFile() can avoid hijacking Cmd+V into Quick AI when an extension command declaring clipboard-read is active (via focus or draft). When the clipboard holds raw PNG/TIFF image data with no file URLs or text and all required arguments are satisfied, launch the command with {"clipboardImage":true} launchContext.
+---
+ .../UI/ExtensionArgumentsAccessory.swift      | 12 +++++++++-
+ Tinycast/Palette/PaletteState.swift           |  4 ++++
+ .../Palette/PaletteWindowController.swift     | 23 ++++++++++++++++++-
+ 3 files changed, 37 insertions(+), 2 deletions(-)
+
+diff --git a/Tinycast/Features/Extensions/UI/ExtensionArgumentsAccessory.swift b/Tinycast/Features/Extensions/UI/ExtensionArgumentsAccessory.swift
+index f640a62..0137e17 100644
+--- a/Tinycast/Features/Extensions/UI/ExtensionArgumentsAccessory.swift
++++ b/Tinycast/Features/Extensions/UI/ExtensionArgumentsAccessory.swift
+@@ -39,7 +39,17 @@ enum ExtensionArgumentsAccessory {
+                         focus.wrappedValue = field
+                     }
+                 )
+-                .id(entryID))
++                .id(entryID)
++                .onChange(of: focus.wrappedValue, initial: true) { _, field in
++                    if field != nil {
++                        vm.focusedExtensionEntryID = entryID
++                    } else if vm.focusedExtensionEntryID == entryID {
++                        vm.focusedExtensionEntryID = nil
++                    }
++                }
++                .onDisappear {
++                    if vm.focusedExtensionEntryID == entryID { vm.focusedExtensionEntryID = nil }
++                })
+         )
+     }
+ 
+diff --git a/Tinycast/Palette/PaletteState.swift b/Tinycast/Palette/PaletteState.swift
+index 292bd1b..67c125b 100644
+--- a/Tinycast/Palette/PaletteState.swift
++++ b/Tinycast/Palette/PaletteState.swift
+@@ -94,6 +94,8 @@ final class PaletteState {
+     }
+     /// True while a form field owns the keyboard, so the palette's own text keys stay out of it.
+     private(set) var isEditingField = false
++    /// The extension command whose inline argument field owns focus, if any.
++    @ObservationIgnored var focusedExtensionEntryID: String?
+     /// True only once the pointer has moved of its own accord; untracked, so it never re-renders.
+     @ObservationIgnored private(set) var hoverHighlightArmed = false
+     /// Bumped when the highlight drops, so a lit row clears even though the pointer never left it.
+@@ -115,6 +117,7 @@ final class PaletteState {
+         if visible {
+             isPoppedToRoot = false
+         } else {
++            focusedExtensionEntryID = nil
+             clearExtensionArguments()
+         }
+     }
+@@ -214,6 +217,7 @@ final class PaletteState {
+         selection = 0
+         isComposing = false
+         isEditingField = false
++        focusedExtensionEntryID = nil
+         commandArguments = [:]
+         extensionArgumentDraft = nil
+         pendingArgumentEntryID = nil
+diff --git a/Tinycast/Palette/PaletteWindowController.swift b/Tinycast/Palette/PaletteWindowController.swift
+index 39b4937..bd68d39 100644
+--- a/Tinycast/Palette/PaletteWindowController.swift
++++ b/Tinycast/Palette/PaletteWindowController.swift
+@@ -155,11 +155,32 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
+         let files = PasteboardFiles.urls(on: .general)
+         switch core.palette.mode {
+         case .ai: return core.quickAICoordinator.attachPastedFile(files: files)
+-        case .launcher: return core.quickAICoordinator.attachPastedFileFromLauncher(files: files)
++        case .launcher:
++            if let handled = handleExtensionClipboardPaste(files: files) { return handled }
++            return core.quickAICoordinator.attachPastedFileFromLauncher(files: files)
+         default: return false
+         }
+     }
+ 
++    private func handleExtensionClipboardPaste(files: [URL]) -> Bool? {
++        let draft = core.palette.extensionArgumentDraft
++        guard let entryID = core.palette.focusedExtensionEntryID ?? draft?.entryID,
++            let id = ExtensionCommandID(entryID: entryID),
++            let target = core.extensionCoordinator.launchTarget(for: id),
++            target.bundle.manifest.permissions.contains(.clipboardRead)
++        else { return nil }
++        let values = draft?.entryID == entryID ? draft?.values ?? [:] : [:]
++        let pasteboard = NSPasteboard.general
++        if files.isEmpty, pasteboard.availableType(from: [.png, .tiff]) != nil,
++            pasteboard.string(forType: .string) == nil
++        {
++            guard target.command.missingArgument(in: values) == nil else { return false }
++            core.extensionCoordinator.run(id, arguments: values, launchContext: #"{"clipboardImage":true}"#)
++            return true
++        }
++        return files.isEmpty ? nil : false
++    }
++
+     func hide(restoreFocus: Bool) {
+         previousTarget = nil
+         NotesPanel.refusesInheritedKey = previousOwnWindow?.isVisible != true
+-- 
+2.54.0
+
