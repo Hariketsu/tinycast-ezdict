@@ -1,0 +1,86 @@
+{
+  "id": "ezdict",
+  "name": "Ezdict",
+  "version": "0.1.0",
+  "description": "Clean LLM-first translation and dictionary for Tinycast.",
+  "author": {
+    "name": "Hariketsu",
+    "github": "Hariketsu"
+  },
+  "categories": ["productivity", "tools"],
+  "icon": "assets/icon.png",
+  "permissions": [
+    "network",
+    "accessibility",
+    "clipboard-read",
+    "paste",
+    "screen-capture",
+    "open-applications"
+  ],
+  "preferences": [
+    {
+      "name": "llm-api-key",
+      "title": "API Key",
+      "type": "secret",
+      "required": false,
+      "description": "OpenAI-compatible API key stored in Keychain."
+    },
+    {
+      "name": "default-target-language",
+      "title": "Target Language",
+      "type": "dropdown",
+      "required": false,
+      "default": "zh-Hans",
+      "options": ["zh-Hans", "en", "ja", "ko", "fr", "de", "es"],
+      "description": "Default target language."
+    },
+    {
+      "name": "second-language",
+      "title": "Second Language",
+      "type": "dropdown",
+      "required": false,
+      "default": "en",
+      "options": ["en", "zh-Hans", "ja", "ko", "fr", "de", "es"],
+      "description": "Used when source text matches the target language."
+    },
+    {
+      "name": "enable-apple-translate",
+      "title": "Apple Offline Translate",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "description": "Show offline Apple Translation alongside AI results for words."
+    }
+  ],
+  "commands": [
+    {
+      "name": "translate",
+      "title": "Translate",
+      "subtitle": "Ezdict",
+      "mode": "view",
+      "keywords": ["dict", "dictionary", "translate", "ezdict", "fy"],
+      "arguments": [
+        {
+          "name": "query",
+          "title": "Text",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "translate-selection",
+      "title": "Translate Selection",
+      "subtitle": "Ezdict",
+      "mode": "no-view",
+      "keywords": ["selection", "hotkey", "translate"]
+    },
+    {
+      "name": "model-settings",
+      "title": "Model Settings",
+      "subtitle": "Ezdict",
+      "mode": "view",
+      "keywords": ["llm", "model", "provider", "api", "settings"]
+    }
+  ]
+}
