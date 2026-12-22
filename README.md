@@ -1,27 +1,97 @@
-# tinycast-ezdict
+<p align="center">
+  <img src="extension/assets/icon.png" alt="Ezdict for Tinycast" width="96">
+</p>
 
-LLM-first native Swift translation and dictionary extension for [Tinycast](https://github.com/abue-ammar/tinycast) (`TinycastProtocol v1.0.0`, zero external dependencies).
+<h1 align="center">Ezdict for Tinycast</h1>
 
-Built around two everyday flows:
+<p align="center">
+  <strong>Clean, reading-first LLM translation and dictionary extension for Tinycast</strong>
+</p>
 
-- **`e → Tab → input`**: Type text, paste a paragraph, or paste a clipboard screenshot (`⌘V` with the host patch) directly into the launcher inline input.
-- **Global selection hotkey**: Select text in any app and trigger `Translate Selection`.
+<p align="center">
+  <img alt="macOS" src="https://img.shields.io/badge/macOS-26%2B%20(Apple%20Silicon)-181717">
+  <img alt="Swift" src="https://img.shields.io/badge/Swift-6.2%2B-F05138?logo=swift&logoColor=white">
+  <img alt="Tinycast" src="https://img.shields.io/badge/Tinycast-Native%20Extension-2563eb">
+  <img alt="Dependencies" src="https://img.shields.io/badge/dependencies-zero-0f766e">
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-blue"></a>
+</p>
 
-Long text opens in a calm, full-width reading view with the source kept in the top bar (no chat bubble clutter in the body). Short words and phrases open in a 50/50 split lookup view with AI dictionary entries first, followed by Youdao Dictionary, offline Apple Translation, and Bing.
+<p align="center">
+  <b>English</b> | <a href="README.zh-CN.md">简体中文</a>
+</p>
 
-## Commands
+> [!NOTE]
+> Tinycast's native extension host is currently under development on `main`, and the official Tinycast SDK is planned for late January. Until then, this project builds directly against the vendored protocol files from Tinycast `main` for local use in **Tinycast Dev**, and will migrate to the official SDK once it ships.
 
-| Command | Mode | Purpose |
+**Ezdict** is a native Swift translation and dictionary extension for [Tinycast](https://github.com/abue-ammar/tinycast), built with zero external dependencies on macOS system frameworks (`Foundation`, `NaturalLanguage`, `Translation`, `AVFoundation`, `Security`).
+
+It is designed around two everyday workflows:
+
+- **Inline input (`e` → `Tab`)**: Type a word, paste a paragraph, or paste a screenshot directly from the launcher bar.
+- **Global selection hotkey**: Select text in any app and trigger `Translate Selection` (e.g. `⌥A`).
+
+Long passages open in a calm, full-width Markdown reading view with the source text kept in the top bar—no chat bubbles or cluttered metadata cards. Single words and short phrases switch automatically to a 50/50 split lookup view with an AI dictionary card first, followed by Youdao Dictionary, offline Apple Translation, and Bing.
+
+## Capabilities
+
+| Capability | Status | Details |
 | --- | --- | --- |
-| `translate` | `view` | Main entry (`query` inline argument). Long text renders in a full-width Markdown `Detail`; words render in a split `List + Preview`; empty input shows history and (only when the clipboard holds an image) a contextual clipboard-image row. |
-| `translate-selection` | `no-view` | Reads selected text from the frontmost app and launches `translate`. Bind to a global hotkey (e.g. `⌥A`). |
-| `model-settings` | `view` | Native `Form` for switching providers, thinking level, base URL, model, API key, and behavior toggles. |
+| Streaming paragraph translation | Supported | Full-width Markdown reading view with source text kept in the header bar |
+| Multi-engine word lookup | Supported | 50/50 split view: AI dictionary entry, Youdao Dictionary, offline Apple Translation, and Bing |
+| Selection translation (`no-view`) | Supported | Reads selected text from the frontmost app and launches `Translate` |
+| Screenshot & clipboard image OCR | Supported | Available in `⌘K` actions, plus a contextual row when the clipboard holds an image |
+| On-device speech (TTS) | Supported | Native pronunciation via `AVSpeechSynthesizer` (`⌘R`) |
+| Local history & favorites | Supported | Stored locally (capped at 500 items; favorites survive deduplication) |
+| OpenAI-compatible providers | Supported | Presets for DeepSeek, OpenRouter, Ollama, and local proxies, plus any custom endpoint |
+| Open in Eudic | Supported | Jumps straight to the active word via `eudic://` |
+| Non-AX custom terminals (e.g. Herdr) | Pending upstream | Tinycast's selection API currently reads Accessibility only; works in native apps and browsers |
 
-Screenshot OCR and clipboard-image translation are intentionally kept inside `⌘K` actions and contextual clipboard detection rather than taking up separate launcher commands.
+## Requirements
 
-## Shortcuts
+- **macOS**: 26 or later (Apple silicon)
+- **Toolchain**: Swift 6.2+ / Xcode 27+
+- **Tinycast**: A **Tinycast Dev (`Debug`)** build from `abue-ammar/tinycast` `main` (local developer bundles are currently loaded in Debug builds only)
 
-All shortcuts follow Tinycast's extension shortcut rules (must include `⌘` or `⌃`, avoiding reserved keys).
+## Build & Install (Tinycast Dev)
+
+### 1. Build, test, and link
+
+```sh
+swift build && swift test
+./scripts/build-bundle.sh
+```
+
+`scripts/build-bundle.sh` compiles the `ezdict` binary, packages `.build/ezdict.tcext` with the runtime manifest fields, and symlinks it into Tinycast Dev's developer extensions folder:
+
+```text
+~/Library/Application Support/com.abueammar.tinycast.dev/DeveloperExtensions/ezdict.tcext
+```
+
+### 2. Enable in Tinycast Dev
+
+Open **Tinycast Dev → Settings › Extensions** and turn on **Enable Extensions** and **Run bundles from the developer folder**.
+
+After editing code, rerun `./scripts/build-bundle.sh` (about 1 second)—no Tinycast rebuild is needed. To build a release-optimized bundle without symlinking:
+
+```sh
+LINK_DEV=0 ./scripts/build-bundle.sh release
+```
+
+## Commands & Shortcuts
+
+### Commands
+
+| Command | Mode | Description |
+| --- | --- | --- |
+| `Translate` (`translate`) | `view` | Main entry with inline `query` argument. Switches automatically between full-width reading view, 50/50 word lookup, and local history. |
+| `Translate Selection` (`translate-selection`) | `no-view` | Reads selected text from the frontmost app and opens `Translate`. Recommended on a global hotkey such as `⌥A`. |
+| `Model Settings` (`model-settings`) | `view` | Native settings form for providers, thinking level, base URL, model, API key, and behavior toggles. |
+
+Screenshot OCR and clipboard-image recognition stay inside `⌘K` actions and contextual clipboard detection rather than cluttering the launcher with extra commands.
+
+### Shortcuts
+
+All shortcuts follow Tinycast's extension shortcut rules (`⌘` or `⌃` modifier, avoiding host-reserved keys):
 
 | Action | Shortcut |
 | --- | --- |
@@ -36,91 +106,74 @@ All shortcuts follow Tinycast's extension shortcut rules (must include `⌘` or 
 | Recognize clipboard image | `⌘⇧O` |
 | Back to history | `⌘B` |
 | Delete history item | `⌃X` |
-| Test LLM connection (in `model-settings`) | `⌘T` |
+| Test LLM connection (in `Model Settings`) | `⌘T` |
 
-## Requirements
+## Model & Provider Configuration
 
-- macOS 26+ (Apple silicon)
-- Swift 6.2+ / Xcode 27+ (tested on Swift 6.4.2 / Xcode 27.2)
-- **Tinycast Dev (`Debug`) build**: As of `abue-ammar/tinycast` `ecfc0e9`, Release builds do not yet load local `.tcext` bundles (`DeveloperExtensions/` is `#if DEBUG` only).
+Open **Model Settings** in Tinycast to configure any OpenAI-compatible provider:
 
-## Quick Start
+| Preset | Default Base URL | Default Model |
+| --- | --- | --- |
+| DeepSeek | `https://api.deepseek.com` | `deepseek-flash` |
+| Local Proxy | `http://127.0.0.1:3425` | `deepseek-flash` |
+| OpenRouter | `https://openrouter.ai/api/v1` | `google/gemini-2.5-flash` |
+| Ollama | `http://127.0.0.1:11434/v1` | `qwen2.5:14b` |
+| Custom | Any OpenAI-compatible endpoint | User-defined |
 
-### 1. Build, test, and link into Tinycast Dev
+You can also adjust `API Key`, `Target Language`, `Second Language`, and `Apple Offline Translate` directly in **Tinycast Settings › Extensions › Ezdict**.
 
-```sh
-swift build && swift test
-./scripts/build-bundle.sh
-```
+## Privacy & Data Storage
 
-`scripts/build-bundle.sh` builds `ezdict`, stamps `"api": "1.0"` into the packaged `extension.json` (the authored `extension/extension.json` must omit `api`), assembles `.build/ezdict.tcext`, and symlinks it to:
+- **No server, no telemetry**: Ezdict has no backend of its own and collects no usage data.
+- **API keys in Keychain**: Per-provider keys are stored in the macOS login Keychain (`com.hariketsu.tinycast-ezdict.provider-keys`, device-only) and are never written to `config.json`. If you set the `API Key` secret preference in Tinycast Settings, it takes precedence for the active provider.
+- **Local configuration & history**: Non-secret settings (`config.json`) and lookup history (`history.json`) are saved atomically inside Tinycast's extension data directory.
+- **Outbound requests**: Text is sent only to the LLM provider you configure, plus Youdao / Bing when enabled for word lookups. Apple Translation and speech synthesis run locally on your Mac.
 
-```text
-~/Library/Application Support/com.abueammar.tinycast.dev/DeveloperExtensions/ezdict.tcext
-```
+## FAQ
 
-In **Tinycast Dev**, open **Settings › Extensions** and enable **Enable Extensions** and **Developer Mode**. After code changes, rerun `./scripts/build-bundle.sh` (about 1s); no Tinycast rebuild is needed.
+<details>
+<summary>Why do I need Tinycast Dev instead of the stable release?</summary>
 
-Set `LINK_DEV=0` to build `.build/ezdict.tcext` without linking, or pass `release` for a release-optimized executable:
+Stable Tinycast releases (`v0.22.0`) do not ship the native extension host yet, and loading local `.tcext` bundles from `DeveloperExtensions/` is currently enabled in Debug builds only. Once Tinycast releases native extensions and the official SDK, this extension will move to the standard distribution path.
+</details>
 
-```sh
-LINK_DEV=0 ./scripts/build-bundle.sh release
-```
+<details>
+<summary>Why doesn't Translate Selection work in some custom-rendered terminals?</summary>
 
-### 2. Optional (recommended): Apply the 3 Tinycast host patches
+Tinycast's `selected-text` host call currently reads through macOS Accessibility only. Apps that draw their own text buffer without exposing `AXSelectedText` (such as custom GPU terminals) return empty. Native AppKit views, browsers, and standard editors work normally.
+</details>
 
-`patches/tinycast/` contains three small patches against `abue-ammar/tinycast` (`ecfc0e9`) that align the host with this extension's reading-first UX:
+<details>
+<summary>Do I need to apply the host patches in <code>patches/tinycast/</code>?</summary>
 
-1. `0001`: Adds `4pt` (`metrics.spacing.chatLine`) line spacing to `MarkdownView` paragraphs.
-2. `0002`: Adds optional, backward-compatible `handlesSearch`, `searchPlaceholder`, and `filter` fields to `ExtensionUI.Detail`.
-3. `0003`: Tracks `focusedExtensionEntryID` in `PaletteState` so pressing `⌘V` with a clipboard image inside `e → Tab` launches the extension with `launchContext: {"clipboardImage": true}` instead of redirecting to Quick AI.
+No—Ezdict works out of the box against unpatched Tinycast `main`. The three small optional patches in [patches/tinycast/README.md](patches/tinycast/README.md) add extra polish: comfortable paragraph line spacing in Markdown views, top-bar editing/filtering on translation `Detail` screens, and `⌘V` clipboard-image pasting directly from the `e → Tab` inline input.
+</details>
 
-Apply them to a clean checkout of `abue-ammar/tinycast` and build `Tinycast Dev.app`:
+<details>
+<summary>Why does macOS ask for Accessibility permission again after rebuilding Tinycast Dev?</summary>
 
-```sh
-git am /path/to/tinycast-ezdict/patches/tinycast/*.patch
-xcodebuild -project Tinycast.xcodeproj -scheme Tinycast -configuration Debug \
-  -destination "platform=macOS,arch=arm64" -derivedDataPath build/DerivedData \
-  CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="" build
-```
+Ad-hoc builds (`CODE_SIGN_IDENTITY="-"`) change the binary's CDHash on every rebuild, which resets macOS TCC grants. Create a local `Tinycast Self-Signed` certificate following Tinycast's `docs/signing.md` if you rebuild Tinycast Dev frequently.
+</details>
 
-See [patches/tinycast/README.md](patches/tinycast/README.md) for patch details.
-
-## Configuration
-
-Open **`Model Settings`** in Tinycast to configure OpenAI-compatible providers:
-
-- **Presets**: DeepSeek (`https://api.deepseek.com`), Local Proxy (`http://127.0.0.1:3425`), OpenRouter (`https://openrouter.ai/api/v1`), Ollama (`http://127.0.0.1:11434/v1`), or Custom.
-- **API Keys**: Saved per provider in the macOS login Keychain (`com.hariketsu.tinycast-ezdict.provider-keys`), never written into `config.json`. Setting the `API Key` secret preference in Tinycast Settings overrides the active provider key when non-empty.
-- **Non-secret config & history**: Stored atomically under Tinycast's `ExtensionData/ezdict/` folder (`config.json`, `history.json`, capped at 500 items with favorites preserved across deduplication).
-- **Preferences in Tinycast Settings**: `API Key`, `Target Language`, `Second Language`, and `Apple Offline Translate`.
-
-## Project Layout
+## Development & Optional Host Patches
 
 ```text
 extension/
-  extension.json           Authored manifest (no "api" field)
+  extension.json           Authored manifest ("api" stamped at pack time)
   assets/icon.png          Extension icon
 Sources/
-  TinycastProtocol/        Vendored TinycastProtocol v1.0.0 + PipeFraming (plus patch 0002 optional Detail fields)
-  EzdictCore/
-    Config/                ConfigStore (JSON + Keychain)
-    Language/              NLLanguageRecognizer + script heuristics + isWordQuery
-    Prompts/               Translation & word-entry prompts + streaming JSON parser
-    Providers/             OpenAI-compatible SSE client, Apple Translation, Youdao Dict, Bing
-    Storage/               Atomic HistoryStore
-    Speech/                AVSpeechSynthesizer wrapper
-    UI/                    ScreenBuilders + ShortcutPolicy
-  ezdict/                  IPC stdin/stdout runtime, LiveEzdictServices, @main entrypoint
+  TinycastProtocol/        Vendored TinycastProtocol + length-prefixed pipe framing
+  EzdictCore/              Config, language detection, prompts, providers, history, speech, UI
+  ezdict/                  IPC runtime and executable entry point
 Tests/
-  EzdictCoreTests/         Swift Testing suite (manifest, framing, core logic, UI guards)
-patches/tinycast/          Optional Route B host patches against abue-ammar/tinycast
-scripts/build-bundle.sh    Builds, stamps api 1.0, packs .tcext, links to Tinycast Dev
+  EzdictCoreTests/         Swift Testing suite
+patches/tinycast/          Optional Tinycast host UI/UX patches
+scripts/build-bundle.sh    Build, stamp manifest, pack .tcext, and link to Tinycast Dev
 ```
 
-## Known Limitations
+For details on the optional host patches, see [patches/tinycast/README.md](patches/tinycast/README.md).
 
-- **Selection reading in non-AX apps**: Tinycast's `selectedText` host call currently reads Accessibility only (no `⌘C` fallback), so custom-drawn terminals such as Herdr may return no selection (see upstream `abue-ammar/tinycast` discussion #1955).
-- **No `dict://` links in Markdown**: Tinycast extension Markdown only allows `https` links; Eudic opening goes through the `open-eudic` action (`eudic://dict/...`).
-- **Release distribution**: Native local `.tcext` loading is currently gated behind `#if DEBUG` in Tinycast.
-- **Ad-hoc signing**: Rebuilding `Tinycast Dev.app` with `CODE_SIGN_IDENTITY="-"` resets macOS Accessibility grants; create a `Tinycast Self-Signed` identity (per Tinycast's `docs/signing.md`) if you rebuild it regularly.
+## Disclaimer & License
+
+- Community-maintained project; not affiliated with or endorsed by Tinycast.
+- Released under the [MIT License](LICENSE).
